@@ -89,6 +89,15 @@ audio_wewin/
 *.iso
 *.pem
 
+# Production secrets & DB dumps (VPS deploy)
+.env.prod
+deploy/backups/*
+!deploy/backups/.gitkeep
+*.dump
+neon-wewin.*
+deploy/_upload-*.tgz
+deploy/_vps-*.sh
+
 # Diagnostic reports
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
  

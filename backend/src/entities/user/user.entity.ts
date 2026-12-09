@@ -9,12 +9,13 @@ import { Exclude } from 'class-transformer';
 import { Role } from '../role/role.entity';
 import { BaseEntity } from '../base.entity';
 
-@Entity()
+/** Mapped to VPS Postgres schema (Prisma-era `users` table). */
+@Entity('users')
 export class User extends BaseEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
+  @Column({ type: 'text' })
   name: string;
 
   @Column({ type: 'date', nullable: true })
@@ -23,22 +24,21 @@ export class User extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   address?: string | null;
 
-  @Column({ type: 'varchar', nullable: true })
+  @Column({ type: 'text', nullable: true })
   phone?: string | null;
 
-  @Column({ type: 'varchar', unique: true, nullable: true })
+  @Column({ type: 'text', unique: true, nullable: true })
   email?: string | null;
 
   // Mã học viên (Mã HV), dùng để đăng nhập thay cho email
-  @Column({ type: 'varchar', length: 50, unique: true, nullable: true })
+  @Column({ type: 'text', unique: true, nullable: true })
   username?: string | null;
 
-  // Fix: password cần nullable cho Google Login
-  @Column({ type: 'text', nullable: true })
+  // DB column is passwordHash (Prisma); keep property name for app code
+  @Column({ name: 'passwordHash', type: 'text', nullable: true })
   @Exclude()
   password?: string | null;
 
-  // Fix: thêm field image
   @Column({ type: 'text', nullable: true })
   image?: string | null;
 
@@ -46,10 +46,15 @@ export class User extends BaseEntity {
   @Exclude()
   refreshToken?: string | null;
 
-  @Column({ type: 'smallint', default: 0 })
+  // DB column is legacy_role
+  @Column({ name: 'legacy_role', type: 'integer', default: 0 })
   role: number;
 
   @ManyToMany(() => Role, (role) => role.users, { cascade: true })
-  @JoinTable()
+  @JoinTable({
+    name: '_UserRoles',
+    joinColumn: { name: 'B', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'A', referencedColumnName: 'id' },
+  })
   roles: Role[];
 }

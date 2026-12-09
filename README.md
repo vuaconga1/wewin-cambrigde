@@ -56,4 +56,5 @@ CORS_ORIGINS=http://localhost:3000,https://your-app.vercel.app
 ## Deployment
 
 - **Frontend:** Vercel (set Root Directory = `frontend`)
-- **Backend:** Railway, Render, or Docker
+- **Backend + Postgres (production VPS):** see [`deploy/README.md`](deploy/README.md)  
+  (`api.cambrigde.wewin.edu.vn` on SuperData; keep Neon dump → VPS Postgres; FE stays on Vercel)

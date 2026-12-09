@@ -2,12 +2,13 @@ import { Entity, PrimaryGeneratedColumn, Column, ManyToMany } from 'typeorm';
 import { Role } from './role.entity';
 import { BaseEntity } from '../base.entity';
 
-@Entity()
+/** Mapped to VPS Postgres schema (Prisma-era `permissions` table). */
+@Entity('permissions')
 export class Permission extends BaseEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ unique: true })
+  @Column({ type: 'text', unique: true })
   name!: string;
 
   @ManyToMany(() => Role, (role) => role.permissions)
