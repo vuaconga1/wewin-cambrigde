@@ -31,7 +31,9 @@
     "seed:neon": "ts-node -r tsconfig-paths/register scripts/seed-vocabulary.ts && ts-node -r tsconfig-paths/register scripts/seed-user.ts",
     "copy:neon": "ts-node -r tsconfig-paths/register scripts/copy-db-to-neon.ts",
     "migrate:homework": "ts-node -r tsconfig-paths/register scripts/migrate-homework.ts",
-    "import:classes": "ts-node -r tsconfig-paths/register scripts/import-classes.ts"
+    "import:classes": "ts-node -r tsconfig-paths/register scripts/import-classes.ts",
+    "sync:roster-ielts": "ts-node -r tsconfig-paths/register scripts/sync-ielts-roster.ts",
+    "sync:roster-ielts:dry": "ts-node -r tsconfig-paths/register scripts/sync-ielts-roster.ts --dry-run"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.11",

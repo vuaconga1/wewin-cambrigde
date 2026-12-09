@@ -24,7 +24,7 @@ export class Classroom extends BaseEntity {
   description?: string | null;
 
   @Column({ type: 'varchar', length: 20, default: 'manual' })
-  source: 'manual' | 'drive';
+  source: 'manual' | 'drive' | 'ielts';
 
   @Column({ name: 'created_by', type: 'uuid', nullable: true })
   createdById?: string | null;
