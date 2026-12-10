@@ -55,7 +55,7 @@ export class StudentService {
     const [user] = await this.repo.manager.query<
       { username: string; name: string }[]
     >(
-      `SELECT username, name FROM "user"
+      `SELECT username, name FROM users
        WHERE LOWER(username) = LOWER($1) AND is_active = true AND delete_at IS NULL
        LIMIT 1`,
       [normalized],

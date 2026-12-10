@@ -1,12 +1,36 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  BeforeInsert,
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryColumn,
+} from 'typeorm';
+import { randomUUID } from 'crypto';
 import { BaseEntity } from '../base.entity';
 import { Student } from '../student/student.entity';
 
 @Entity('game_progress')
 @Index(['playerId', 'unitSlug', 'partId'], { unique: true })
 export class GameProgress extends BaseEntity {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryColumn({ type: 'text' })
   id: string;
+
+  /** Prisma camelCase timestamps still on VPS. */
+  @Column({ name: 'createdAt', type: 'timestamp', nullable: true })
+  createdAt?: Date | null;
+
+  @Column({ name: 'updatedAt', type: 'timestamp', nullable: true })
+  updatedAtPrisma?: Date | null;
+
+  @BeforeInsert()
+  assignId() {
+    if (!this.id) this.id = randomUUID();
+    const now = new Date();
+    this.createdAt = this.createdAt ?? now;
+    this.updatedAtPrisma = this.updatedAtPrisma ?? now;
+  }
 
   @Column({ name: 'player_id', type: 'varchar', length: 50 })
   playerId: string;
@@ -23,7 +47,7 @@ export class GameProgress extends BaseEntity {
   @Column({ name: 'progress', type: 'jsonb', default: () => "'{}'" })
   progress: Record<string, boolean>;
 
-  @Column({ name: 'student_id', type: 'uuid', nullable: true })
+  @Column({ name: 'student_id', type: 'text', nullable: true })
   studentId: string | null;
 
   @ManyToOne(() => Student, { onDelete: 'SET NULL', nullable: true })

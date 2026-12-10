@@ -1,21 +1,32 @@
 import {
+  BeforeInsert,
   Column,
   CreateDateColumn,
   Entity,
   Index,
   JoinColumn,
   ManyToOne,
-  PrimaryGeneratedColumn,
+  PrimaryColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { randomUUID } from 'crypto';
 import { Student } from '../student/student.entity';
 
-@Entity('monthly_game_score')
+/** VPS schema: `monthly_game_scores` (plural, text id). */
+@Entity('monthly_game_scores')
 @Index(['studentId', 'gameKey', 'year', 'month'], { unique: true })
 @Index(['bookType', 'year', 'month'])
 export class MonthlyGameScore {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryColumn({ type: 'text' })
   id: string;
+
+  @BeforeInsert()
+  assignId() {
+    if (!this.id) this.id = randomUUID();
+    const now = new Date();
+    this.createdAt = this.createdAt ?? now;
+    this.updatedAt = this.updatedAt ?? now;
+  }
 
   @Column({ name: 'book_type', type: 'varchar', length: 40 })
   bookType: string;
@@ -41,7 +52,7 @@ export class MonthlyGameScore {
   @Column({ name: 'best_score', type: 'int', default: 0 })
   bestScore: number;
 
-  @Column({ name: 'student_id', type: 'uuid' })
+  @Column({ name: 'student_id', type: 'text' })
   studentId: string;
 
   @ManyToOne(() => Student, { onDelete: 'CASCADE' })
@@ -53,4 +64,7 @@ export class MonthlyGameScore {
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamp' })
   updatedAt: Date;
+
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  isActive: boolean = true;
 }

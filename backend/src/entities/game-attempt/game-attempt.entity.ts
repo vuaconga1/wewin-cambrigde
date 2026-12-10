@@ -1,25 +1,35 @@
 import {
+  BeforeInsert,
   Column,
   CreateDateColumn,
   Entity,
   Index,
   JoinColumn,
   ManyToOne,
-  PrimaryGeneratedColumn,
+  PrimaryColumn,
 } from 'typeorm';
+import { randomUUID } from 'crypto';
 import { Student } from '../student/student.entity';
 
 // Mỗi lần chơi xong một game là một dòng (append-only)
 @Entity('game_attempts')
 @Index(['playerId', 'unitSlug', 'partId', 'gameType', 'createdAt'])
 export class GameAttempt {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryColumn({ type: 'text' })
   id: string;
+
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  isActive: boolean = true;
+
+  @BeforeInsert()
+  assignId() {
+    if (!this.id) this.id = randomUUID();
+  }
 
   @Column({ name: 'player_id', type: 'varchar', length: 50 })
   playerId: string;
 
-  @Column({ name: 'student_id', type: 'uuid', nullable: true })
+  @Column({ name: 'student_id', type: 'text', nullable: true })
   studentId?: string | null;
 
   @ManyToOne(() => Student, { onDelete: 'SET NULL', nullable: true })

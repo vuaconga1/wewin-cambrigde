@@ -1,19 +1,28 @@
 import {
+  BeforeInsert,
   Column,
   Entity,
   Index,
   JoinColumn,
   ManyToOne,
-  PrimaryGeneratedColumn,
+  PrimaryColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { randomUUID } from 'crypto';
 import { Student } from '../student/student.entity';
 
-@Entity('game_score')
+/** VPS schema: `game_scores` (plural, text id). */
+@Entity('game_scores')
 @Index(['gameKey', 'studentId'], { unique: true })
 export class GameScore {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryColumn({ type: 'text' })
   id: string;
+
+  @BeforeInsert()
+  assignId() {
+    if (!this.id) this.id = randomUUID();
+    this.updatedAt = this.updatedAt ?? new Date();
+  }
 
   // ex: `${unitSlug}:${partId}:${gameType}`
   @Column({ name: 'game_key', type: 'varchar', length: 160 })
@@ -31,7 +40,7 @@ export class GameScore {
   @Column({ name: 'best_score', type: 'int', default: 0 })
   bestScore: number;
 
-  @Column({ name: 'student_id', type: 'uuid' })
+  @Column({ name: 'student_id', type: 'text' })
   studentId: string;
 
   @ManyToOne(() => Student, { onDelete: 'CASCADE' })
@@ -40,5 +49,8 @@ export class GameScore {
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamp' })
   updatedAt: Date;
-}
 
+  /** Extra Prisma-era columns on VPS. */
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  isActive: boolean = true;
+}
