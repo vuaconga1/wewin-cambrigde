@@ -25,14 +25,24 @@ export default function AuthHydrator() {
         (r) => r.name?.toUpperCase() === "STUDENT",
       );
       if (!username || !isStudent) {
-        clearStudentSession();
+        // Giáo viên / admin: không gắn Mã HV game; giữ session game thủ công nếu đã có.
         return;
       }
 
       const current = useStudentStore.getState().session;
-      if (current?.playerId.toLowerCase() === username.toLowerCase()) return;
+      if (current?.playerId.toLowerCase() === username.toLowerCase()) {
+        verifiedUsernameRef.current = username;
+        return;
+      }
       if (verifiedUsernameRef.current === username) return;
       verifiedUsernameRef.current = username;
+
+      // Gắn tạm ngay để ẩn modal ID / lưu tiến độ đúng Mã HV trong lúc verify.
+      setStudentSession({
+        id: current?.id || `pending:${username}`,
+        playerId: username,
+        name: session.user.name?.trim() || username,
+      });
 
       studentService
         .verifyPlayerId(username)

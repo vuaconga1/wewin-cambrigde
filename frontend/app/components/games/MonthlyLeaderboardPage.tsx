@@ -33,7 +33,7 @@ import {
   type MonthlyLeaderboardEntry,
   type MonthlyLeaderboardResponse,
 } from "@/services/leaderboard.service";
-
+import { useStudentStore } from "@/stores/student.store";
 
 type MonthlyLeaderboardPageProps = {
   bookType: string;
@@ -190,6 +190,7 @@ export function MonthlyLeaderboardPage({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<MonthlyLeaderboardResponse | null>(null);
+  const studentSession = useStudentStore((s) => s.session);
   const [playerId, setPlayerId] = useState("");
 
   const label = bookName || BOOK_TYPE_LABEL[bookType] || bookType;
@@ -201,10 +202,14 @@ export function MonthlyLeaderboardPage({
   };
 
   useEffect(() => {
+    if (studentSession?.playerId) {
+      setPlayerId(studentSession.playerId);
+      return;
+    }
     const key = BOOK_PLAYER_STORAGE_KEY[bookType];
     const raw = key ? localStorage.getItem(key) : "";
-    setPlayerId(!raw || raw === "anonymous" ? "" : raw);
-  }, [bookType]);
+    setPlayerId(!raw || raw === "anonymous" || raw === "guest" ? "" : raw);
+  }, [bookType, studentSession?.playerId]);
 
   const load = useCallback(async () => {
     setLoading(true);

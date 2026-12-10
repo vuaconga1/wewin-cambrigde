@@ -9,9 +9,21 @@ import { ArrowLeft, BookOpen, Eye, EyeOff, Target, Trophy } from "lucide-react";
 import Notification from "../components/notification";
 import Image from "next/image";
 
+function safeCallbackUrl(raw: string | null): string {
+  if (!raw) return Routes.HOME;
+  if (!raw.startsWith("/") || raw.startsWith("//")) return Routes.HOME;
+  return raw;
+}
+
 export default function LoginPage() {
   const { status } = useSession();
   const router = useRouter();
+  const [callbackUrl, setCallbackUrl] = useState(Routes.HOME);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setCallbackUrl(safeCallbackUrl(params.get("callbackUrl")));
+  }, []);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -52,9 +64,9 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (status === "authenticated") {
-      router.push(Routes.HOME);
+      router.push(callbackUrl);
     }
-  }, [status, router]);
+  }, [status, router, callbackUrl]);
 
   const handleCredentialsLogin = async () => {
     const trimmedIdentifier = identifier.trim();
@@ -92,7 +104,7 @@ export default function LoginPage() {
         redirect: false,
       });
 
-      router.push(Routes.HOME);
+      router.push(callbackUrl);
     } catch {
       showNotification("Có lỗi xảy ra, vui lòng thử lại", "error");
     } finally {

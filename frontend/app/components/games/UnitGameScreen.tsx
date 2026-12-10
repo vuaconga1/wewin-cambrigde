@@ -217,14 +217,22 @@ const [selectedPartId, setSelectedPartId] = useState(() => {
     return hasParts && !multipleParts && parts[0] ? parts[0].id : "default";
   });
 
-  const [internalPlayerId, setInternalPlayerId] = useState("");
-  const [internalShowIdModal, setInternalShowIdModal] = useState(true);
+  const studentSession = useStudentStore((s) => s.session);
 
-  const playerId = initialPlayerId || internalPlayerId;
+  const [internalPlayerId, setInternalPlayerId] = useState("");
+  const [internalShowIdModal, setInternalShowIdModal] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return !useStudentStore.getState().session?.playerId;
+  });
+
+  const playerId =
+    initialPlayerId || studentSession?.playerId || internalPlayerId;
   const showIdModal =
     externalShowIdModal !== undefined
       ? externalShowIdModal
-      : internalShowIdModal;
+      : studentSession?.playerId
+        ? false
+        : internalShowIdModal;
 
   /* ---------------------------------------------------
       STATE: progress, scores, current view
@@ -242,8 +250,6 @@ const [selectedPartId, setSelectedPartId] = useState(() => {
   const [notificationMessage, setNotificationMessage] = useState("");
 
   const [isPending, startTransition] = useTransition();
-
-  const studentSession = useStudentStore((s) => s.session);
 
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [leaderboardRefreshToken, setLeaderboardRefreshToken] = useState(0);
@@ -404,10 +410,24 @@ useEffect(() => {
 }, [RELOAD_FLAG_KEY]);
 
 /* ---------------------------------------------------
-    useEffect 5 — load progress từ DB hoặc session cache
+    useEffect 5 — load progress từ DB (cloud) hoặc local cache
 -----------------------------------------------------*/
 useEffect(() => {
   if (!isHydrated || typeof window === "undefined") return;
+
+  const resolvedPlayerId =
+    studentSession?.playerId ||
+    (playerId && playerId !== "anonymous" && playerId !== "guest"
+      ? playerId
+      : "");
+
+  // Chưa có Mã HV thật → không load guest cloud (tránh 0/5 giả / lệch máy).
+  if (!resolvedPlayerId) {
+    setProgress(createDefaultProgress());
+    setScores(createDefaultScores());
+    sessionStorage.removeItem(RELOAD_FLAG_KEY);
+    return;
+  }
 
   runIdle(() => {
     const bookPrefix = unit.bookname
@@ -416,34 +436,36 @@ useEffect(() => {
       .replace(/[^a-z0-9_]/g, "");
 
     const partKey = activePart ? activePart.id : "default";
-    const playerKey = playerId || "guest";
-
-    const progressKey = `progress_${bookPrefix}_${unit.slug}_${partKey}_${playerKey}`;
+    const progressKey = `progress_${bookPrefix}_${unit.slug}_${partKey}_${resolvedPlayerId}`;
 
     const loadProgress = async () => {
       try {
         const remote = await gameProgressService.get({
-          playerId: playerKey,
+          playerId: resolvedPlayerId,
           unitSlug: unit.slug,
           partId: partKey,
         });
 
         if (remote) {
-          setProgress({
+          const nextProgress = {
             ...createDefaultProgress(),
             ...(remote.progress || {}),
-          });
-          setScores({
+          };
+          const nextScores = {
             ...createDefaultScores(),
             ...(remote.scores || {}),
-          });
-          sessionStorage.setItem(
-            progressKey,
-            JSON.stringify({
-              progress: remote.progress || {},
-              scores: remote.scores || {},
-            })
-          );
+          };
+          setProgress(nextProgress);
+          setScores(nextScores);
+          try {
+            localStorage.setItem(
+              progressKey,
+              JSON.stringify({
+                progress: nextProgress,
+                scores: nextScores,
+              }),
+            );
+          } catch {}
           sessionStorage.removeItem(RELOAD_FLAG_KEY);
           return;
         }
@@ -452,7 +474,9 @@ useEffect(() => {
       }
 
       try {
-        const saved = sessionStorage.getItem(progressKey);
+        const saved =
+          localStorage.getItem(progressKey) ||
+          sessionStorage.getItem(progressKey);
         if (saved) {
           const parsed = JSON.parse(saved);
           setProgress({
@@ -481,13 +505,14 @@ useEffect(() => {
   unit.bookname,
   activePart?.id,
   playerId,
+  studentSession?.playerId,
   RELOAD_FLAG_KEY,
   externalOnPlayerIdSubmit,
   externalOnPlayerIdSkip,
 ]);
 
 /* ---------------------------------------------------
-    useEffect 6 — lưu progress & scores vào sessionStorage
+    useEffect 6 — lưu progress lên cloud + local cache
 -----------------------------------------------------*/
 useEffect(() => {
   if (!isHydrated || typeof window === "undefined") return;
@@ -497,6 +522,15 @@ useEffect(() => {
 
   if (!hasProgress && !hasScore) return;
 
+  const resolvedPlayerId =
+    studentSession?.playerId ||
+    (playerId && playerId !== "anonymous" && playerId !== "guest"
+      ? playerId
+      : "");
+
+  // Không lưu cloud/local dưới guest — điểm & tiến độ phải theo tài khoản/Mã HV.
+  if (!resolvedPlayerId) return;
+
   runIdle(() => {
     const bookPrefix = unit.bookname
       .toLowerCase()
@@ -504,18 +538,16 @@ useEffect(() => {
       .replace(/[^a-z0-9_]/g, "");
 
     const partKey = activePart ? activePart.id : "default";
-    const playerKey = playerId || "guest";
-
-    const progressKey = `progress_${bookPrefix}_${unit.slug}_${partKey}_${playerKey}`;
+    const progressKey = `progress_${bookPrefix}_${unit.slug}_${partKey}_${resolvedPlayerId}`;
 
     try {
-      sessionStorage.setItem(
+      localStorage.setItem(
         progressKey,
-        JSON.stringify({ progress, scores })
+        JSON.stringify({ progress, scores }),
       );
 
       void gameProgressService.save({
-        playerId: playerKey,
+        playerId: resolvedPlayerId,
         unitSlug: unit.slug,
         partId: partKey,
         bookname: unit.bookname,
@@ -531,6 +563,7 @@ useEffect(() => {
   unit.slug,
   activePart?.id,
   playerId,
+  studentSession?.playerId,
 ]);
 
 /* ---------------------------------------------------
@@ -588,6 +621,14 @@ const enabledGames = useMemo(() => {
 /* ---------------------------------------------------
     LOCAL PROGRESS KEY (TÍNH TRỰC TIẾP, KHÔNG LƯU TRONG STATE)
 -----------------------------------------------------*/
+const resolvedPlayerId = useMemo(() => {
+  if (studentSession?.playerId) return studentSession.playerId;
+  if (playerId && playerId !== "anonymous" && playerId !== "guest") {
+    return playerId;
+  }
+  return "";
+}, [studentSession?.playerId, playerId]);
+
 const progressKey = useMemo(() => {
   const bookPrefix = unit.bookname
     .toLowerCase()
@@ -595,10 +636,10 @@ const progressKey = useMemo(() => {
     .replace(/[^a-z0-9_]/g, "");
 
   const partKey = activePart ? activePart.id : "default";
-  const playerKey = playerId || "guest";
+  const playerKey = resolvedPlayerId || "guest";
 
   return `progress_${bookPrefix}_${unit.slug}_${partKey}_${playerKey}`;
-}, [unit.bookname, unit.slug, activePart, playerId]);
+}, [unit.bookname, unit.slug, activePart, resolvedPlayerId]);
 
 const buildPartUrl = (base: string) => {
   if (navigationEnabled && selectedPartId) {
@@ -630,16 +671,20 @@ const handleReset = () => {
     ? `${unit.name} · ${getPartTitle}`
     : unit.name;
 
-  void gameProgressService.clear({
-    playerId: playerId || "guest",
-    unitSlug: unit.slug,
-    partId: activePart ? activePart.id : "default",
-  }).catch(() => {
-    // ignore
-  });
+  if (resolvedPlayerId) {
+    void gameProgressService
+      .clear({
+        playerId: resolvedPlayerId,
+        unitSlug: unit.slug,
+        partId: activePart ? activePart.id : "default",
+      })
+      .catch(() => {
+        // ignore
+      });
+  }
 
   resetUnitToSheet({
-    id: playerId || "anonymous",
+    id: resolvedPlayerId || playerId || "anonymous",
     unit: unit.unit,
     project: unitDisplayName,
     bookname: unit.bookname,
@@ -648,6 +693,9 @@ const handleReset = () => {
   setProgress(createDefaultProgress());
   setScores(createDefaultScores());
 
+  try {
+    localStorage.removeItem(progressKey);
+  } catch {}
   sessionStorage.removeItem(progressKey);
 };
 
@@ -665,8 +713,7 @@ const handleGameComplete = (
 ) => {
   if (!enabledGames.includes(game)) return;
 
-  // Submit điểm lên bảng xếp hạng kể cả khi chơi lại (best-score upsert).
-  // Không phụ thuộc studentSession — backend tự verify playerId.
+  // Submit điểm lên bảng xếp hạng (best-score upsert). Cần Mã HV hợp lệ.
   const submitPlayerId =
     studentSession?.playerId ||
     (playerId && playerId !== "anonymous" && playerId !== "guest"
@@ -687,10 +734,19 @@ const handleGameComplete = (
       })
       .then(() => {
         setLeaderboardRefreshToken((v) => v + 1);
+        // Đồng bộ điểm hiển thị "Tiến độ" với best score đã lưu cloud.
+        setScores((prev) => ({
+          ...prev,
+          [game]: Math.max(prev[game] || 0, score),
+        }));
       })
       .catch((err) => {
         console.warn("[leaderboard] submit failed", err);
       });
+  } else if (typeof score === "number" && !submitPlayerId) {
+    console.warn(
+      "[leaderboard] bỏ qua submit — chưa có Mã HV (đăng nhập hoặc nhập ID)",
+    );
   }
 
   if (processingGamesRef.current.has(game) || progress[game]) {

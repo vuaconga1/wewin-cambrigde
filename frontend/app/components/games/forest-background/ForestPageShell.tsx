@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Trophy } from "lucide-react";
+import { LockKeyhole, Trophy } from "lucide-react";
 
 import { AudioControls } from "@/app/components/audio";
 import { markLeaderboardVisit } from "@/lib/games/leaderboardNav";
-import { isFullscreenGameRoute } from "@/lib/constants/routes";
+import { isFullscreenGameRoute, Routes } from "@/lib/constants/routes";
 
 import { FantasyForestBackground } from "./FantasyForestBackground";
 import { ForestThemeProvider } from "./ForestThemeContext";
@@ -32,6 +33,9 @@ type ForestPageShellProps = {
 const trophyBtnClass =
   "flex h-9 w-9 items-center justify-center rounded-full border border-white/50 bg-white/80 text-amber-400 shadow-md backdrop-blur-md transition hover:bg-white hover:scale-105 sm:h-10 sm:w-10";
 
+const loginBtnClass =
+  "flex h-9 items-center gap-1.5 rounded-full border border-amber-300/60 bg-linear-to-r from-amber-400 via-yellow-400 to-amber-400 px-3 text-xs font-bold text-blue-900 shadow-md transition hover:scale-105 hover:from-amber-300 hover:via-yellow-300 hover:to-amber-300 sm:h-10 sm:px-3.5 sm:text-sm";
+
 export function ForestPageShell({
   children,
   showThemeSwitcher = false,
@@ -39,6 +43,7 @@ export function ForestPageShell({
   leaderboardMenu,
 }: ForestPageShellProps) {
   const pathname = usePathname();
+  const { status: authStatus } = useSession();
   const isFullscreen = isFullscreenGameRoute(pathname);
   const forestTheme = useForestTheme();
   const { theme, setTheme, config } = forestTheme;
@@ -54,12 +59,16 @@ export function ForestPageShell({
   }, []);
 
   const showLeaderboard = Boolean(leaderboardHref || leaderboardMenu?.length);
+  // Chỉ tin NextAuth — tránh auth-storage Zustand cũ ẩn nút Đăng nhập.
+  const showLoginButton = authStatus === "unauthenticated";
 
   // Fullscreen (/games/...): không có navbar global → góc phải trên.
   // Mobile tránh đè GameMobileToolbar. Trang /games có navbar → top-20.
   const controlsPosition = isFullscreen
     ? "top-14 right-2 sm:right-3 md:top-3 md:right-4"
     : "top-20 right-2 pt-2 sm:right-3 md:right-4 md:pt-3";
+
+  const loginHref = `${Routes.LOGIN}?callbackUrl=${encodeURIComponent(pathname || "/")}`;
 
   return (
     <ForestThemeProvider value={forestTheme}>
@@ -126,6 +135,20 @@ export function ForestPageShell({
                 onChange={setTheme}
                 compact
               />
+            </div>
+          ) : null}
+
+          {showLoginButton ? (
+            <div className="pointer-events-auto">
+              <Link
+                href={loginHref}
+                aria-label="Đăng nhập"
+                title="Đăng nhập"
+                className={loginBtnClass}
+              >
+                <LockKeyhole className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <span>Đăng nhập</span>
+              </Link>
             </div>
           ) : null}
         </div>
