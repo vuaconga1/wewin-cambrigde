@@ -18,7 +18,7 @@ function safeCallbackUrl(raw: string | null): string {
 export default function LoginPage() {
   const { status } = useSession();
   const router = useRouter();
-  const [callbackUrl, setCallbackUrl] = useState(Routes.HOME);
+  const [callbackUrl, setCallbackUrl] = useState<string>(Routes.HOME);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
